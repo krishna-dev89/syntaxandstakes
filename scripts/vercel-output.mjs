@@ -10,7 +10,10 @@ if (backend) {
   }
   routes.push({ src: '^/(api(?:/.*)?|socket\\.io(?:/.*)?)$', dest: origin.origin + '/$1' });
 } else {
-  routes.push({ src: '^/(api|socket\\.io)(?:/.*)?$', status: 503 });
+  routes.push(
+    { src: '^/$', status: 307, headers: { Location: '/practice' } },
+    { src: '^/(api|socket\\.io)(?:/.*)?$', status: 503 },
+  );
 }
 routes.push({ handle: 'filesystem' }, { src: '^/.*$', dest: '/index.html' });
 
