@@ -11,6 +11,7 @@ const filename = process.env.DB_PATH ?? fileURLToPath(new URL('../data/fest.sqli
 if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
 const game = createGameServer(new Store(filename), {
   graceMs,
+  adminToken: process.env.ADMIN_TOKEN,
   origin: process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN).origin : undefined,
   secureCookies: process.env.SECURE_COOKIES === '1' || process.env.NODE_ENV === 'production',
   frontendDir: fileURLToPath(new URL('../../frontend/dist/', import.meta.url)),

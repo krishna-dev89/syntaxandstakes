@@ -8,12 +8,15 @@ import type { Game, Round, Table, Wallet } from './api';
 import { Commentator, useCommentator } from './commentator';
 import { DealTable, useTableDeals } from './cards/DealTable';
 import { PlayingCard } from './cards/PlayingCard';
+import { TableRound } from './table-round/TableRound';
 import { BlackjackTable } from './BlackjackTable';
 import type { BlackjackAction, BlackjackState } from './api';
 import { Interview } from './interview/Interview';
 import { useInterviewRecord } from './interview/record';
 import { Roulette } from './roulette/Roulette';
 import { Feedback } from './feedback/Feedback';
+import { RoastForm } from './roast/RoastForm';
+import { Practice } from './practice/Practice';
 import { Takeover } from './takeover/Takeover';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
@@ -93,7 +96,7 @@ function App() {
 
   return <Routes>
     <Route path="/" element={wallet ? <Navigate to="/lobby" replace /> : !unauthenticated
-      ? <Status error={session.error} retry={session.refresh} />
+      ? <Shell><Status error={session.error} retry={session.refresh} /><Link className="button primary" to="/practice">Practice with computer players</Link></Shell>
       : <Signup expired={expired} onSignup={async () => {
         setExpired(false);
         await session.refresh();
@@ -107,6 +110,8 @@ function App() {
     <Route path="/display/roulette" element={<div className="projector">
       <Roulette socket={socket} connected={connected} refreshWallet={session.refresh} projector />
     </div>} />
+    <Route path="/practice/:game?" element={<Shell wallet={wallet}><Practice /></Shell>} />
+    <Route path="/roast" element={<Shell wallet={wallet} connected={connected}><RoastForm /></Shell>} />
     <Route path="/feedback" element={<Shell wallet={wallet} connected={connected}><Feedback /></Shell>} />
     <Route path="/interview" element={<Interview />} />
     <Route path="/display" element={<Projector connected={connected} />} />
@@ -132,9 +137,11 @@ function Shell({ children, wallet, connected }: { children: ReactNode; wallet?: 
         <Link to={wallet ? '/lobby' : '/'} className="brand-link"><Brand /></Link>
         <div className="nav-pages">
           <NavLink className="display-link" to={wallet ? '/lobby' : '/'} end>Lobby</NavLink>
+          <NavLink className="display-link" to="/practice">Practice</NavLink>
           <NavLink className="display-link" to="/roulette">Roulette</NavLink>
           <NavLink className="display-link" to="/interview">Interview</NavLink>
           <NavLink className="display-link" to="/display">Projector</NavLink>
+          <NavLink className="display-link" to="/roast">Roast My Form</NavLink>
           <NavLink className="display-link" to="/feedback">Feedback</NavLink>
         </div>
         <div className="nav-end">
@@ -320,7 +327,6 @@ function RoomRoute(props: PlayerPage) {
 }
 
 function Room({ id, wallet, connected, onWalletChange }: PlayerPage & { id: string }) {
-  const deals = useTableDeals(socket, id);
   const load = useCallback(() => api.table(id), [id]);
   const table = useSnapshot(load);
   const action = useAction(table.refresh, onWalletChange);
@@ -347,9 +353,6 @@ function Room({ id, wallet, connected, onWalletChange }: PlayerPage & { id: stri
               <span className={'seat-state' + (seat?.ready ? ' ready' : '')}>{seat ? seat.ready ? 'Ready' : 'Waiting' : 'Open'}</span>
             </li>;
           })}</ol>
-          {item.game === 'high-card' && <DealTable queue={deals}
-            seats={Array.from({ length: item.capacity }, (_, index) => item.seats[index]?.nickname)}
-            latestRound={item.latestRound} />}
           {action.message && <p className="notice" role="alert">{action.message}</p>}
           <div className="room-actions">
             {mySeat ? <>
@@ -372,8 +375,8 @@ function Room({ id, wallet, connected, onWalletChange }: PlayerPage & { id: stri
             'Each player rolls two dice. The highest total wins. If you tie, both stakes are returned.'}</p>
         </section>
       </div>
-      <section className="panel room-panel latest" aria-live="polite"><h2>Latest round</h2>
-        {deals.busy ? <p>Dealing cards…</p> : item.latestRound ? <RoundResult key={item.latestRound.id} round={item.latestRound} /> : <p>Results will appear after the first round.</p>}
+      <section className="panel room-panel latest"><h2>Latest round</h2>
+        <TableRound round={item.latestRound} summary={item.latestRound && <RoundResult round={item.latestRound} showPieces={false} />} />
       </section>
     </>}
   </Shell>;
@@ -471,13 +474,13 @@ function BlackjackProjector({ connected }: { connected: boolean }) {
 
 const diceFaces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
-function RoundResult({ round }: { round: Round }) {
+function RoundResult({ round, showPieces = true }: { round: Round; showPieces?: boolean }) {
   return <div className="round-result">
     <p className="result-heading">{round.game === 'blackjack' ? 'Blackjack round settled' : round.refunded ? 'Tie · stakes returned' : round.winners.length === 1
       ? `${round.winners[0]} wins` : `${round.winners.join(' and ')} split the pot`}</p>
     <ul className="results">{round.entries.map(entry => <li key={entry.nickname}>
-      {entry.card && <PlayingCard card={entry.card} faceUp />}
-      {entry.dice && <span className="dice-roll" aria-label={`Rolled ${entry.dice.join(' and ')}`}>
+      {showPieces && entry.card && <PlayingCard card={entry.card} faceUp />}
+      {showPieces && entry.dice && <span className="dice-roll" aria-label={`Rolled ${entry.dice.join(' and ')}`}>
         {entry.dice.map((face, i) => <span key={i} aria-hidden="true">{diceFaces[face - 1]}</span>)}
       </span>}
       <strong>{entry.nickname}</strong>

@@ -55,7 +55,7 @@ export function OwlPortrait({ pose, label = 'Owl dealer' }: { pose: string; labe
 }
 
 export function Commentator({ children, rescued = false }: { children: ReactNode; rescued?: boolean }) {
-  const pageOwnsOwl = ['/interview', '/feedback'].includes(useLocation().pathname.replace(/\/$/, ''));
+  const pageOwnsOwl = ['/interview', '/feedback', '/roast'].includes(useLocation().pathname.toLowerCase().replace(/\/$/, ''));
   const [mood, setMood] = useState<Mood>('happy');
   const [message, setMessage] = useState('');
   const [speaking, setSpeaking] = useState(false);

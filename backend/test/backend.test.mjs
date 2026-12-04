@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,9 +11,9 @@ import { createGameServer } from '../dist/server.js';
 import { Store } from '../dist/store.js';
 import { rouletteDurationMs } from '../dist/roulette.js';
 
-async function setup(t, draw, graceMs = 30_000, filename = ':memory:') {
+async function setup(t, draw, graceMs = 30_000, filename = ':memory:', adminToken) {
   const store = new Store(filename, draw);
-  const game = createGameServer(store, { graceMs });
+  const game = createGameServer(store, { graceMs, adminToken });
   game.server.listen(0, '127.0.0.1');
   await once(game.server, 'listening');
   const url = 'http://127.0.0.1:' + game.server.address().port;
@@ -23,9 +23,10 @@ async function setup(t, draw, graceMs = 30_000, filename = ':memory:') {
     await game.close();
   });
 
-  async function request(path, { cookie, body, key, origin } = {}) {
+  async function request(path, { cookie, body, key, origin, token } = {}) {
     const headers = {};
     if (cookie) headers.Cookie = cookie;
+    if (token) headers.Authorization = 'Bearer ' + token;
     if (key) headers['Idempotency-Key'] = key;
     if (origin) headers.Origin = origin;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -271,7 +272,7 @@ test('Blackjack Socket.IO deals are paced, versioned, and reconnect snapshots hi
   assert.equal(snapshot.dealer.cards[1], null);
   assert.equal(snapshot.shoe, undefined);
   assert.deepEqual(snapshot.legal_actions, []);
-  const stale = await action(player, 'blackjack', 'blackjack', { roundId: '0', version: 0, action: 'hit' });
+  const stale = await action(player, 'blackjack', 'blackjack', { roundId: '0', version: 0, action: 'hit' }, 'stale-hit');
   assert.equal(stale.status, 409);
   assert.equal((await (await request('/tables/blackjack/blackjack')).json()).shoe, undefined);
 });
@@ -329,4 +330,53 @@ test('roulette broadcasts one shared spin and sends the committed wallet private
   assert.equal(balance.held, 0);
   assert.equal(persisted.held, 0);
   assert.deepEqual(balanceEvents, []);
+});
+
+test('verifies a committed round and protects administrative wallet changes', async t => {
+  const token = randomUUID();
+  const { db, request, signup, action, ready, wallet } = await setup(t, undefined, 30_000, ':memory:', token);
+  const alice = await signup('Alice');
+  const bobby = await signup('Bobby');
+  const { fairness } = await (await request('/tables/emerald')).json();
+  const proofUrl = '/rounds/' + fairness.round_id + '/verify';
+  const pending = await (await request(proofUrl)).json();
+  assert.equal(pending.commitment, fairness.commitment);
+  assert.equal(pending.server_seed, undefined);
+  await action(alice, 'emerald', 'join');
+  await action(bobby, 'emerald', 'join');
+  await ready(alice, 'emerald');
+  await ready(bobby, 'emerald');
+  const verified = await (await request(proofUrl)).json();
+  assert.equal(verified.verified, true);
+  assert.equal(createHash('sha256').update(Buffer.from(verified.server_seed, 'hex')).digest('hex'), fairness.commitment);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM bets WHERE round_id = ?').get(fairness.round_id).count, 2);
+  assert.throws(() => db.exec('DELETE FROM chip_transactions'), /append-only/);
+
+  const topUp = { body: { nickname: 'Alice', chips: 100 }, key: 'alice-top-up' };
+  const before = (await wallet(alice)).available;
+  assert.equal((await request('/admin/wallets/top-up', topUp)).status, 401);
+  for (let retry = 0; retry < 2; retry++) {
+    const response = await request('/admin/wallets/top-up', { ...topUp, token });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).available, before + 100);
+  }
+  await ready(alice, 'emerald');
+  assert.equal((await request('/admin/tables/emerald/close', { body: {}, key: 'close-emerald', token })).status, 204);
+  assert.equal((await wallet(alice)).held, 0);
+  assert.equal((await action(alice, 'emerald', 'join')).status, 409);
+});
+
+test('roulette holds block cross-table spending and repeated actions hit the player rate limit', async t => {
+  const { request, signup, action, ready } = await setup(t);
+  const cookie = await signup('Alice');
+  const { round_id } = await (await request('/roulette')).json();
+  assert.equal((await request('/roulette/bets', {
+    cookie, key: 'all-chips', body: { round_id, wager: 500, bet: { type: 'red' } },
+  })).status, 201);
+  assert.equal((await action(cookie, 'emerald', 'join')).status, 204);
+  assert.equal((await ready(cookie, 'emerald')).status, 409);
+  for (let i = 0; i < 57; i++) {
+    assert.equal((await action(cookie, 'emerald', 'join')).status, 204);
+  }
+  assert.equal((await action(cookie, 'emerald', 'join')).status, 429);
 });

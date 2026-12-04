@@ -60,7 +60,7 @@ High Card deals from a fresh deck, with ace high and suit carrying no weight. Ti
 
 The Green Room seats up to four players at 50 chips per initial hand. The even stake keeps the 3:2 natural-blackjack payout exact in whole chips. Each seat can split once, and matching ranks qualify for a split. Split aces take one extra card each. A two-card 21 after a split pays as an ordinary win. Double is available on the first two cards of a playable hand when the wallet can cover the extra stake. The dealer stands on hard and soft 17.
 
-Use the existing join and ready endpoints to place the fixed stake. Fetch `GET /api/tables/blackjack/blackjack` for the current state and send `{ roundId, version, action }` to the same path with POST for hit, stand, double, or split. The values come from the snapshot's `id` and `version`.
+Use the existing join and ready endpoints to place the fixed stake. Fetch `GET /api/tables/blackjack/blackjack` for the current state and send `{ roundId, version, action }` to the same path with POST and an `Idempotency-Key` for hit, stand, double, or split. The values come from the snapshot's `id` and `version`.
 
 Emit `blackjack:subscribe` with the table ID on connect or reconnect for a full `table_state`. Updates arrive as `table_state`, `card_dealt`, `turn_started`, or `round_result`, each with a complete snapshot and increasing `seq`. Subscribe again to resync. Spectators receive public cards and results. The authenticated active player also receives their legal actions. The server spaces deals and dealer reveals about 600 ms apart and auto-stands after 15 seconds without a decision.
 
@@ -73,3 +73,26 @@ The server keeps running one roulette table. The betting window lasts 20 seconds
 - Inside selections use `{ type: "straight" | "split" | "street" | "corner", numbers: [...] }`. Dozen and column use `{ type: "dozen" | "column", index: 1 | 2 | 3 }`. Even-money selections use `{ type: "red" | "black" | "odd" | "even" | "low" | "high" }`. Low means 1–18 and high means 19–36. Zero loses all outside bets.
 - Emit `roulette:subscribe` on connect, reconnect, or resync for a public `table_state`. The stream uses `seq`, `round_id`, and server timestamps. It sends `spin_started` about 250 ms before `spin_started_at_ms`, with `winning_number` and `spin_duration_ms`. Animate using the server time estimate and catch up by elapsed time if the event arrives late. A snapshot during a spin provides the same target and timeline.
 - `spin_result` is published after all bets and wallets commit in one transaction. Each affected player receives a private `balance_update` with available and held chips. The requester's settled bets report gross `payout`, including the returned stake on wins. The same private wallet event also acknowledges a new chip hold.
+
+## Wallets, replay protection, and event administration
+
+SQLite uses a `BEGIN IMMEDIATE` transaction for each wallet mutation. SQLite serializes writers across connections, so balance checks, holds, settlements, and ledger entries commit atomically across games. The `wallets` table exposes available and held balances. The append-only `ledger` view exposes `chip_transactions`. Settled seated wagers are in `bets`; roulette wagers and their individual payouts are in `roulette_bets`. Existing balances and history are preserved.
+
+Ready, roulette bets, and Blackjack actions require an `Idempotency-Key` header. Join and leave also support the header. Replays of successful requests do not repeat the mutation. A different payload with a previously used key returns 409. The server accepts up to 60 game mutation requests per authenticated player per 10 seconds and returns 429 when the budget is exhausted.
+
+Run `npm run seed` from `backend/` to add Demo Alice, Demo Bobby, Demo Casey, and Demo Drew with 500 chips each. It honors `DB_PATH` and can be rerun without granting additional chips.
+
+Set `ADMIN_TOKEN` to a strong secret in the backend environment to enable these JSON endpoints. Send `Authorization: Bearer <token>` and an `Idempotency-Key` with every request.
+
+| Method and path | Request and behavior |
+| --- | --- |
+| `POST /api/admin/wallets/top-up` | `{"nickname":"Demo Alice","chips":100}`. Credits the wallet and returns its current state. |
+| `POST /api/admin/tables/:id/close` | `{}`. Blocks new intake. Idle seated wagers are refunded, active Blackjack hands finish normally, and roulette settles accepted wagers before stopping. |
+
+## Verify a round
+
+Save the `fairness` object from a table before wagering. Seated tables publish the next round's commitment in `GET /api/tables/:id`. The Blackjack snapshot exposes the active commitment under `fairness` and the upcoming commitment under `next_fairness`. Roulette publishes the current commitment in its REST and Socket.IO snapshots before betting. Use the UUID in `fairness.round_id` to call `GET /api/rounds/:id/verify`.
+
+The endpoint returns the commitment while a round is pending. After settlement it reveals the server seed and returns the recorded randomness, the derived result, and whether they match. Rounds created before this migration have no proof. Each new Blackjack hand uses its own six-deck shoe so revealing the seed cannot disclose cards for a future hand.
+
+To reproduce the draws independently, decode the seed as 32 hex-encoded bytes and SHA-256 hash those bytes to confirm the commitment. For each draw, HMAC-SHA256 the UTF-8 string `<round_id>:<counter>` with the same seed bytes as the key. Start the decimal counter at zero and increment for every digest. Interpret its first four bytes as an unsigned big-endian integer. For a draw of width `n`, retry values at or above `2^32 - (2^32 % n)`, then take the remainder modulo `n` and add the lower bound. High Card removes one uniformly selected card from the remaining deck per seat. Dice Duel draws two integers from 1 through 6 per seat. Blackjack uses Fisher–Yates and publishes the dealt prefix. Roulette draws one integer from 0 through 36.

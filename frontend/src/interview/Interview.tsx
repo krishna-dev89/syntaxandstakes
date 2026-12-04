@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Clackwell } from './Clackwell';
 import { OwlPortrait } from '../commentator';
 import { canCounter, createMatch, difficulties, nextQuestion, questions, resolveExchange } from './game';
@@ -23,6 +23,8 @@ function Meter({ name, value, hit, amount }: {
 }
 
 export function Interview() {
+  const [params] = useSearchParams();
+  const panel = params.get('panel') === '1';
   const [difficulty, setDifficulty] = useState<Difficulty>('Normal');
   const [match, setMatch] = useState<Match>();
   const [phase, setPhase] = useState<Phase>('intro');
@@ -34,7 +36,9 @@ export function Interview() {
   const { wins, losses } = useInterviewRecord();
   const totalTime = difficulties[difficulty].seconds * 1000;
   const question = match ? questions[match.order[match.cursor]] : undefined;
-  const prompt = question ? difficulty === 'Hard' ? question.hardPrompt : question.prompt : '';
+  const rookAsks = panel && !!match && match.turn % 2 === 0;
+  const interviewer = rookAsks ? 'Rook' : 'Clackwell';
+  const prompt = question ? difficulty === 'Hard' || rookAsks ? question.hardPrompt : question.prompt : '';
 
   const changePhase = useCallback((next: Phase) => {
     phaseRef.current = next;
@@ -132,14 +136,16 @@ export function Interview() {
         </div>
         <span className="interview-versus" aria-hidden="true">VS</span>
         <div className="interview-contender interviewer">
-          <div className="interview-portrait"><Clackwell /></div>
-          <div><p className="interview-eyebrow">Interviewer</p><h2>Clackwell</h2><span className="interview-mood">Violet Vault</span></div>
+          <div className="interview-portrait" data-mood="smug">{rookAsks ? <OwlPortrait pose="smug" label="Rook" /> : <Clackwell />}</div>
+          <div><p className="interview-eyebrow">Interviewer</p><h2>{interviewer}</h2><span className="interview-mood">Violet Vault</span></div>
         </div>
       </div>
       <div className="interview-stage">
         {phase === 'intro' && <div className="interview-intro">
           <h2>Make your case</h2>
-          <p>Wear down Clackwell’s patience before Hootsworth runs out of confidence.</p>
+          <p>{panel
+            ? 'Clackwell and Rook take turns asking questions. Rook uses the tougher prompts. Wear down the panel’s patience before Hootsworth runs out of confidence.'
+            : 'Wear down Clackwell’s patience before Hootsworth runs out of confidence.'}</p>
           <fieldset className="interview-difficulty">
             <legend>Difficulty</legend>
             {Object.entries(difficulties).map(([name, option]) => <label key={name}>
@@ -151,7 +157,7 @@ export function Interview() {
         </div>}
         {(phase === 'typing' || phase === 'answering') && match && <>
           <div className="interview-question-header">
-            <span className="interview-eyebrow">Question {match.turn}</span>
+            <span className="interview-eyebrow">Question {match.turn}{panel && ` · ${interviewer}`}</span>
             <span className="interview-clock" role="timer" aria-label="Time remaining">{Math.ceil(remaining / 1000)}s</span>
           </div>
           <div className="interview-clock-track" aria-hidden="true"><span style={points(remaining / totalTime * 100)} /></div>
@@ -171,14 +177,14 @@ export function Interview() {
         {phase === 'reaction' && hit && <div className="interview-reaction">
           <p className="interview-eyebrow">{hit.target} −{hit.amount}</p>
           <h2 ref={heading} tabIndex={-1}>{hit.title}</h2>
-          <blockquote>“{hit.line}” <cite>Clackwell</cite></blockquote>
+          <blockquote>“{hit.line}” <cite>{interviewer}</cite></blockquote>
           <button className="primary" onClick={continueInterview}>{match?.outcome ? 'See verdict' : 'Next question'}</button>
         </div>}
         {phase === 'verdict' && <div className={`interview-verdict ${hired ? 'hired' : ''}`}>
           <h2 ref={heading} tabIndex={-1}>{hired ? 'YOU’RE HIRED!' : 'We’ll get back to you…'}</h2>
           <p>{hired ? 'Employee of the Month unlocked in the Syntax & Stakes lobby.' : 'Clackwell has filed the interview under “needs more feathers.”'}</p>
           <div><button className="primary" onClick={start}>Rematch</button> <button onClick={() => { setMatch(undefined); changePhase('intro'); }}>Change difficulty</button></div>
-          <Link to="/">Return to Syntax &amp; Stakes</Link>
+          <Link to={panel ? "/practice" : "/"}>{panel ? "Return to practice" : "Return to Syntax & Stakes"}</Link>
         </div>}
       </div>
     </section>

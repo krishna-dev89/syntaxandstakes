@@ -32,6 +32,7 @@ export type Display = {
 
 export type RouletteReceipt = { id: number; selection: RouletteBet; wager: number; payout: number | null };
 export type RouletteState = {
+  closed?: boolean;
   table_id: 'roulette';
   round_id: number;
   seq: number;
@@ -83,10 +84,10 @@ export const api = {
     request<{ id: number; round_id: number }>('/roulette/bets', { round_id: roundId, bet, wager }, key),
   blackjack: (id: string) => request<BlackjackState | null>(tablePath(id) + '/blackjack'),
   playBlackjack: (id: string, game: BlackjackState, action: BlackjackAction) =>
-    request<void>(tablePath(id) + '/blackjack', { roundId: game.id, version: game.version, action }),
+    request<void>(tablePath(id) + '/blackjack', { roundId: game.id, version: game.version, action }, crypto.randomUUID()),
   display: () => request<Display>('/display'),
-  join: (id: string) => request<void>(tablePath(id) + '/join', {}),
-  leave: (id: string) => request<void>(tablePath(id) + '/leave', {}),
+  join: (id: string) => request<void>(tablePath(id) + '/join', {}, crypto.randomUUID()),
+  leave: (id: string) => request<void>(tablePath(id) + '/leave', {}, crypto.randomUUID()),
   ready: (id: string, ready: boolean, key: string) => request<void>(tablePath(id) + '/ready', { ready }, key),
 };
 

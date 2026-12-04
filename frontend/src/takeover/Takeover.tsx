@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { OwlPortrait } from '../commentator';
 import { Clackwell } from '../interview/Clackwell';
 import './takeover.css';
@@ -18,6 +19,10 @@ const impacts = [
 ];
 
 export function Takeover({ children }: { children: (rescued: boolean) => ReactNode }) {
+  const { pathname, search } = useLocation();
+  const route = pathname.toLowerCase().replace(/\/$/, '');
+  const practicing = /^\/practice(?:\/|$)/.test(route)
+    || (route === '/interview' && new URLSearchParams(search).get('panel') === '1');
   const [phase, setPhase] = useState<Phase>('waiting');
   const site = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -27,15 +32,15 @@ export function Takeover({ children }: { children: (rescued: boolean) => ReactNo
   const motionDuration = useRef(breakDuration);
 
   useEffect(() => {
+    if (practicing || phase !== 'waiting') return;
     const timer = window.setTimeout(() => {
       previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPhase('breaking');
     }, triggerDelay);
-    return () => {
-      window.clearTimeout(timer);
-      animations.current.forEach(animation => animation.cancel());
-    };
-  }, []);
+    return () => window.clearTimeout(timer);
+  }, [phase, practicing]);
+
+  useEffect(() => () => animations.current.forEach(animation => animation.cancel()), []);
 
   useLayoutEffect(() => {
     if (phase === 'captured' && dialog.current) {

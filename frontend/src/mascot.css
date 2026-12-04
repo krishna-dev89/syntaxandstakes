@@ -246,3 +246,24 @@
   [data-mood="cheering"] .owl-motion { animation: owl-welcome .68s ease-out both; }
   [data-mood="sad"] .owl-motion { animation: owl-slump .75s ease-out both; }
 }
+
+[data-mood="smug"] {
+  --feathers: #ac7da8;
+  --feather-shadow: #442748;
+  --highlight: #ebbbd1;
+  --mood-color: #f4c3e5;
+  --pose: -26deg;
+}
+[data-mood="smug"] .owl-eye.left { scale: 1 .72; }
+[data-mood="smug"] .owl-eye.right { scale: 1 .46; }
+[data-mood="smug"] .owl-eye i { translate: 20% 0; }
+[data-mood="smug"] .owl-brow.left { top: 17%; rotate: -17deg; }
+[data-mood="smug"] .owl-brow.right { top: 33%; rotate: 4deg; }
+[data-mood="smug"] .owl-mouth {
+  top: 65%;
+  left: 42%;
+  width: 33%;
+  height: 15%;
+  border-radius: 0 15% 100% 75%;
+  rotate: -20deg;
+}

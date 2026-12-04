@@ -113,7 +113,7 @@ export function Roulette({ socket, wallet, connected, refreshWallet, projector =
   const board = useRef<HTMLDivElement>(null);
   const payoutTarget = useRef<HTMLSpanElement>(null);
   const speak = useCommentator();
-  const ready = state?.phase === 'betting_open' && seconds > 0 && connected;
+  const ready = !state?.closed && state?.phase === 'betting_open' && seconds > 0 && connected;
   const winning = state?.phase === 'result' ? state.winning_number : undefined;
   const totals = new Map<string, { wager: number; payout: number }>();
   for (const slip of (projector ? [] : state?.my_bets ?? [])) {
@@ -195,8 +195,8 @@ export function Roulette({ socket, wallet, connected, refreshWallet, projector =
     <div className="rw-layout">
       <div className="rw-wheel-panel panel">
         <div className="rw-status">
-          <span className={`rw-phase ${state?.phase ?? ''}`} role="status">{state ? phaseLabels[state.phase] : 'Loading table…'}</span>
-          {state?.phase === 'betting_open' && <span role="timer" aria-label="Seconds left to bet">{seconds}s</span>}
+          <span className={`rw-phase ${state?.phase ?? ''}`} role="status">{state ? state.closed ? 'Table closed' : phaseLabels[state.phase] : 'Loading table…'}</span>
+          {!state?.closed && state?.phase === 'betting_open' && <span role="timer" aria-label="Seconds left to bet">{seconds}s</span>}
           {state && <span className="rw-round">Round {state.round_id}</span>}
         </div>
         <RouletteWheel spin={spin} settled={winning ?? history[0]} />

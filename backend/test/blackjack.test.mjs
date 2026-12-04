@@ -138,6 +138,8 @@ test('SQLite persists the shoe and settles escrow once with stale actions reject
     store.ready(player, 'blackjack', true, 'one');
     assert.equal(store.wallet(player).held, 50);
     const snapshot = () => store.blackjack('blackjack', player);
+    const proofId = snapshot().fairness.round_id;
+    assert.equal(store.verifyRound(proofId).status, 'committed');
     assert.throws(() => store.blackjackAction(player, 'blackjack', '0', 0, 'stand'), /advanced/);
     for (let i = 0; i < 30 && snapshot().phase !== 'BETTING'; i++) {
       store.advanceBlackjackTables(snapshot().nextEventAt);
@@ -149,8 +151,9 @@ test('SQLite persists the shoe and settles escrow once with stale actions reject
     const persisted = JSON.parse(store.db.prepare('SELECT state FROM blackjack_games').get().state);
     store.ready(player, 'blackjack', true, 'two');
     const next = JSON.parse(store.db.prepare('SELECT state FROM blackjack_games').get().state);
-    assert.deepEqual(next.shoe, persisted.shoe);
-    assert.equal(next.cursor, persisted.cursor);
+    assert.notDeepEqual(next.shoe, persisted.shoe);
+    assert.equal(next.cursor, 0);
+    assert.equal(store.verifyRound(proofId).verified, true);
   } finally {
     store.db.close();
   }

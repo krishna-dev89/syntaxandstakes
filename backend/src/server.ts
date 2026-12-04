@@ -1,6 +1,7 @@
 import { actions } from './blackjack.ts';
 import { rouletteTableId } from './roulette.ts';
 import type { Action } from './blackjack.ts';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { existsSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { Server } from 'socket.io';
 import { ApiError, Store, sessionSeconds } from './store.ts';
 import type { Change } from './store.ts';
 
+const digest = (value: string) => createHash('sha256').update(value).digest();
 const cookie = 'fest_session';
 const playerRoom = (id: string) => 'player:' + id;
 const blackjackRoom = (id: string) => 'blackjack:' + id;
@@ -20,7 +22,7 @@ function sessionToken(request: IncomingMessage) {
   return /(?:^|;\s*)fest_session=([0-9a-f]{64})(?:;|$)/.exec(request.headers.cookie ?? '')?.[1];
 }
 
-type Options = { graceMs: number; origin?: string; secureCookies?: boolean; frontendDir?: string };
+type Options = { graceMs: number; origin?: string; secureCookies?: boolean; frontendDir?: string; adminToken?: string };
 
 export function createGameServer(store: Store, options: Options) {
   const app = express();
@@ -40,6 +42,8 @@ export function createGameServer(store: Store, options: Options) {
   const io = new Server(server, {
     allowRequest: (request, callback) => callback(null, originAllowed(request)),
   });
+  const adminDigest = options.adminToken ? digest(options.adminToken) : undefined;
+  const actionBudget = new Map<string, { count: number; expires: number }>();
   const connections = new Map<string, number>();
   const recoveryDeadline = () => Date.now() + options.graceMs;
   store.recoverAfterRestart(recoveryDeadline());
@@ -107,6 +111,10 @@ export function createGameServer(store: Store, options: Options) {
   rouletteTimer.unref();
 
   const sweep = () => {
+    const now = Date.now();
+    for (const [player, window] of actionBudget) {
+      if (window.expires <= now) actionBudget.delete(player);
+    }
     try {
       store.recover(Date.now()).forEach(publish);
     } catch (error) {
@@ -164,6 +172,35 @@ export function createGameServer(store: Store, options: Options) {
     return id;
   }
 
+  function limitActions(player: string) {
+    const now = Date.now();
+    const window = actionBudget.get(player);
+    if (!window || window.expires <= now) {
+      actionBudget.set(player, { count: 1, expires: now + 10_000 });
+    } else if (window.count >= 60) {
+      throw new ApiError(429, 'RATE_LIMITED', 'Too many actions. Try again shortly.');
+    } else {
+      window.count++;
+    }
+  }
+
+  function requestKey(req: Request, required = true) {
+    const key = req.get('Idempotency-Key');
+    if ((required || key !== undefined) && !/^[!-~]{1,128}$/.test(key ?? '')) {
+      throw new ApiError(400, 'INVALID_IDEMPOTENCY_KEY', 'Send a valid Idempotency-Key header.');
+    }
+    return key;
+  }
+
+  function requireAdmin(req: Request) {
+    if (!adminDigest) throw new ApiError(404, 'NOT_FOUND', 'This page could not be found.');
+    const token = /^Bearer (.+)$/.exec(req.get('Authorization') ?? '')?.[1];
+    if (!token || !timingSafeEqual(adminDigest, digest(token))) {
+      throw new ApiError(401, 'ADMIN_REQUIRED', 'An admin token is required.');
+    }
+    limitActions('admin');
+  }
+
   const api = express.Router();
   api.use((request, response, next) => {
     response.set('Cache-Control', 'no-store');
@@ -184,9 +221,10 @@ export function createGameServer(store: Store, options: Options) {
   });
   api.post('/roulette/bets', (req, res) => {
     const player = requirePlayer(req);
-    const key = req.get('Idempotency-Key');
+    limitActions(player);
+    const key = requestKey(req)!;
     const { round_id: roundId, bet, wager } = req.body ?? {};
-    if (!key || !/^[!-~]{1,128}$/.test(key) || !Number.isSafeInteger(roundId) || roundId < 1) {
+    if (!Number.isSafeInteger(roundId) || roundId < 1) {
       throw new ApiError(400, 'INVALID_ROULETTE_BET', 'A round ID and idempotency key are required.');
     }
     const receipt = store.placeRouletteBet(player, roundId, bet, wager, key);
@@ -194,6 +232,23 @@ export function createGameServer(store: Store, options: Options) {
     res.status(receipt.replayed ? 200 : 201).json({ id: receipt.id, round_id: roundId });
   });
 
+  api.get('/rounds/:id/verify', (req, res) => { res.json(store.verifyRound(req.params.id)); });
+  api.post('/admin/wallets/top-up', (req, res) => {
+    requireAdmin(req);
+    const { nickname, chips } = req.body ?? {};
+    if (typeof nickname !== 'string') throw new ApiError(400, 'INVALID_NICKNAME', 'Send a player nickname.');
+    const { playerId, wallet } = store.topUp(nickname.trim().normalize('NFC'), chips, requestKey(req)!);
+    io.to(playerRoom(playerId)).emit('wallet:updated');
+    io.emit('leaderboard:updated');
+    res.json(wallet);
+  });
+  api.post('/admin/tables/:id/close', (req, res) => {
+    requireAdmin(req);
+    const change = store.closeTable(req.params.id, requestKey(req)!);
+    publish(change);
+    if (change?.tableId === rouletteTableId) io.to(rouletteRoom).emit('table_state', store.rouletteSnapshot());
+    res.sendStatus(204);
+  });
   api.get('/me', (req, res) => { res.json(store.wallet(requirePlayer(req))); });
   api.get('/tables', (_req, res) => { res.json(store.tables()); });
   api.get('/tables/:id', (req, res) => { res.json(store.table(req.params.id)); });
@@ -201,11 +256,13 @@ export function createGameServer(store: Store, options: Options) {
     res.json(store.blackjack(req.params.id, store.auth(sessionToken(req))));
   });
   api.post('/tables/:id/blackjack', (req, res) => {
+    const player = requirePlayer(req);
+    limitActions(player);
     const { roundId, version, action } = req.body ?? {};
     if (typeof roundId !== 'string' || !Number.isSafeInteger(version) || !actions.includes(action as Action)) {
       throw new ApiError(400, 'INVALID_ACTION', 'Choose a legal Blackjack action.');
     }
-    publish(store.blackjackAction(requirePlayer(req), req.params.id, roundId, version, action));
+    publish(store.blackjackAction(player, req.params.id, roundId, version, action, requestKey(req)));
     res.sendStatus(204);
   });
   api.get('/display', (_req, res) => { res.json(store.display()); });
@@ -229,17 +286,21 @@ export function createGameServer(store: Store, options: Options) {
 
   api.post('/tables/:id/join', (req, res) => {
     const id = requirePlayer(req);
-    publish(store.join(id, req.params.id, connections.has(id) ? null : recoveryDeadline()));
+    limitActions(id);
+    publish(store.join(id, req.params.id, connections.has(id) ? null : recoveryDeadline(), requestKey(req, false)));
     res.sendStatus(204);
   });
   api.post('/tables/:id/leave', (req, res) => {
-    publish(store.leave(requirePlayer(req), req.params.id));
+    const id = requirePlayer(req);
+    limitActions(id);
+    publish(store.leave(id, req.params.id, requestKey(req, false)));
     res.sendStatus(204);
   });
   api.post('/tables/:id/ready', (req, res) => {
     const id = requirePlayer(req);
-    const key = req.get('Idempotency-Key');
-    if (!key || !/^[!-~]{1,128}$/.test(key) || typeof req.body?.ready !== 'boolean') {
+    limitActions(id);
+    const key = requestKey(req)!;
+    if (typeof req.body?.ready !== 'boolean') {
       throw new ApiError(400, 'INVALID_READY', 'A ready state and idempotency key are required.');
     }
     publish(store.ready(id, req.params.id, req.body.ready, key));
