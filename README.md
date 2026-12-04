@@ -8,7 +8,9 @@ See the [frontend](frontend/README.md) and [backend](backend/README.md) instruct
 
 ## Vercel
 
-Build the frontend and prepare Vercel’s prebuilt output from the repository root:
+For GitHub deployments, set the Vercel project’s Root Directory to `frontend` and enable **Include source files outside of the Root Directory in the Build Step**. The frontend configuration builds the standalone site and opens the casino lobby.
+
+For a prebuilt deployment, prepare Vercel’s output from the repository root:
 
 ```sh
 npm ci --prefix frontend

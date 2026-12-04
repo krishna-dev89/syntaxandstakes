@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "VITE_PRACTICE_ONLY=1 npm run build",
+  "outputDirectory": "dist",
+  "routes": [
+    { "src": "^/$", "status": 307, "headers": { "Location": "/lobby" } },
+    { "handle": "filesystem" },
+    { "src": "^/(?!api(?:/|$)|socket\\.io(?:/|$)).*$", "dest": "/index.html" }
+  ]
+}
