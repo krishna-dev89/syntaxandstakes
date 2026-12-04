@@ -1,0 +1,111 @@
+:root {
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --accent: #ed8583;
+}
+.wrap { width: min(calc(100% - 2.5rem), 1220px); }
+.site-header { background: #241c18; border-color: #5b4436; }
+.venue-banner {
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .22rem 1rem;
+  min-height: 31px; padding: .2rem .75rem;
+  font-size: .73rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase;
+  color: #c6b4a3; background: #140f0d; border-bottom: 1px solid #3b2b23;
+}
+.venue-banner span:last-child { color: #e4bd7e; }
+.nav { min-height: 76px; gap: .8rem 1.3rem; }
+.brand { gap: .56rem; font: 700 1.72rem / 1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.brand-mark {
+  width: 39px; height: 39px; border-radius: .42rem; border-color: #bc695c; margin: 0;
+  color: #f1a394; background: #572a2e; box-shadow: inset 0 1px #ffd9b235;
+}
+.brand-and { color: #e78c83; }
+.nav-pages { display: flex; align-items: center; justify-content: center; gap: .1rem clamp(.4rem, 1.55vw, 1.25rem); flex-wrap: wrap; }
+.nav-pages .display-link { color: #e0cfbd; font-size: .9rem; padding: .6rem .16rem; text-decoration: none; border-bottom: 2px solid transparent; }
+.nav-pages .display-link:hover, .nav-pages .display-link[aria-current="page"] { border-color: #e97877; color: #fff0d9; }
+.nav-end { flex-wrap: nowrap; }
+.nav-end .nav-join { min-height: 38px; padding: .38rem .8rem; font-size: .88rem; white-space: nowrap; }
+.wallet { background: #2e221b; border-color: #8e6e46; padding: .44rem .68rem; }
+.wallet strong { color: #ffe1a7; font-variant-numeric: tabular-nums; }
+.wallet small { color: #ddd0bb; }
+.site-header .signal { color: #dccab7; }
+
+.venue-hero {
+  display: grid; grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr); gap: clamp(1.25rem, 5vw, 4.5rem);
+  align-items: center; padding: clamp(.78rem, 2.4vw, 1.45rem); margin: clamp(1.05rem, 3vw, 2rem) 0 2rem;
+  border: 1px solid #795741; border-radius: 1rem;
+  background: radial-gradient(ellipse at 78% 9%, #4d282a, transparent 66%), linear-gradient(145deg,#35261e,#211815 58%);
+  box-shadow: inset 0 1px #f0c99523, 0 5px #120e0c, 0 18px 38px #0005;
+}
+.dealer-portrait {
+  position: relative; align-self: stretch; display: grid; overflow: hidden; isolation: isolate;
+  min-width: 0; min-height: 300px; margin: 0; border-radius: .68rem;
+  border: 1px solid #b98d54; background: #281912;
+  box-shadow: inset 0 1px #f2c88131, 0 5px 12px #100a08a3;
+}
+.dealer-portrait img { display: block; width: 100%; height: 100%; max-height: 555px; object-fit: cover; object-position: center 45%; }
+.dealer-portrait figcaption {
+  position: absolute; inset: auto 0 0; display: grid; gap: .12rem;
+  padding: 1.95rem .95rem .78rem; color: #ffe6b9;
+  background: linear-gradient(transparent, #100c0bdc 74%);
+}
+.dealer-portrait figcaption span { font: 700 1.8rem / 1 var(--display); letter-spacing: .045em; text-transform: uppercase; }
+.dealer-portrait figcaption small { color: #f1d6b4; font-size: .8rem; }
+.lobby-hero .dealer-portrait img { max-height: 390px; }
+.entry-content, .lobby-intro { min-width: 0; padding-inline-end: clamp(0rem, 3vw, 1.85rem); }
+.venue-hero h1 {
+  font-family: var(--display); font-size: clamp(3.15rem, 7.5vw, 6.75rem); line-height: .85;
+  font-weight: 700; letter-spacing: -.025em; text-transform: uppercase;
+  margin: .4rem 0 .78rem; text-wrap: balance;
+}
+.venue-hero h1 em { color: var(--accent); font-style: normal; }
+.venue-hero .intro > p:last-child, .lobby-intro > p:not(.eyebrow) { color: #e2cfbe; max-width: 45ch; }
+.signup-panel { margin-top: 1.1rem; padding: clamp(.85rem, 2vw, 1.32rem); background: #251b19; }
+.signup-panel h2 { font-size: 1.65rem; }
+.signup-panel form { margin-top: .92rem; }
+.lobby-hero-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+.lobby-tables-heading { padding-top: .45rem; margin-bottom: 1.05rem; align-items: end; scroll-margin-top: 1rem; }
+.lobby-tables-heading h2 { font: 700 clamp(2.15rem, 4.5vw, 3.2rem) / .96 var(--display); text-transform: uppercase; }
+.lobby-tables-heading > span { border: 1px solid #80634d; background: #34251f; border-radius: 5rem; padding: .26rem .62rem; font-size: .87rem; color: #e2c2a4; }
+.table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+.table-card { gap: .84rem; background: linear-gradient(152deg, #3b2a23, #241c18 66%); }
+.table-card h3 { font-family: var(--display); font-weight: 600; font-size: 2rem; }
+.table-card .game-icon { border: 1px solid #e2ba8154; box-shadow: inset 0 1px #fff2c51f, 0 4px #1a1410; }
+.table-card .game-icon.blackjack { color: #f7cf9d; background: #602e38; }
+.venue-interview {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap;
+  padding: 1.05rem; margin-top: 1.2rem; background: linear-gradient(130deg, #3f2436, #251c1e 70%);
+}
+.venue-interview h2 { font-size: clamp(1.35rem, 3vw, 2rem); }
+.venue-interview p:last-child { color: #ddc6ce; }
+.venue-interview .eyebrow { color: #f4b4cf; }
+.commentator-plaque { border-color: #a17a58; background: linear-gradient(145deg, #56362a, #251b1a 85%); }
+.projection-header { flex-wrap: wrap; }
+
+@media (max-width: 920px) {
+  .nav { flex-wrap: wrap; padding-block: .58rem; }
+  .nav-pages { order: 3; flex: 0 0 100%; justify-content: flex-start; }
+  .nav-pages .display-link { padding-block: .3rem; }
+  .table-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+  .wrap { width: calc(100% - 1.5rem); }
+  .venue-banner { gap: .15rem .55rem; font-size: .66rem; letter-spacing: .07em; }
+  .nav { min-height: auto; column-gap: .43rem; }
+  .brand { font-size: 1.34rem; gap: .38rem; }
+  .brand-mark { width: 32px; height: 32px; }
+  .nav-pages { column-gap: .62rem; }
+  .nav-pages .display-link { font-size: .85rem; }
+  .nav-end { gap: .31rem; }
+  .wallet { padding: .29rem .43rem; }
+  .site-header .signal { gap: .3rem; }
+  .venue-hero { grid-template-columns: 1fr; }
+  .dealer-portrait { min-height: 0; }
+  .dealer-portrait img, .lobby-hero .dealer-portrait img { height: clamp(225px, 70vw, 340px); object-position: center 43%; }
+  .signup-layout .dealer-portrait { order: 2; }
+  .entry-content, .lobby-intro { padding: .2rem .14rem .3rem; }
+  .venue-hero h1 { text-wrap: initial; }
+}
+@media (max-width: 420px) {
+  .nav-join { font-size: .8rem; }
+  .nav-end .wallet small { display: none; }
+  .table-grid { grid-template-columns: 1fr; }
+}

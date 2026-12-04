@@ -1,0 +1,144 @@
+.deal-card {
+  --card-radius: .38rem;
+  display: inline-block;
+  width: var(--card-width, 56px);
+  aspect-ratio: 5 / 7;
+  position: relative;
+  perspective: 420px;
+  vertical-align: middle;
+  color: #212a24;
+  flex: none;
+}
+.deal-card-shade {
+  position: absolute;
+  inset: 5% 3% 0;
+  transform: translateY(3px);
+  border-radius: var(--card-radius);
+  background: #08140e;
+  filter: blur(3px);
+  opacity: .55;
+}
+.deal-card-rotor {
+  display: block;
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  transform-style: preserve-3d;
+  transition: transform 270ms ease-in-out;
+}
+.deal-card[data-face-up="true"] .deal-card-rotor { transform: rotateY(0); }
+.deal-card-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--card-radius);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 2px 0 #0b1716, 0 4px 8px #0006;
+}
+.deal-card-front { background: linear-gradient(145deg, #fffbef, #ecdfbd); border: 1px solid #b69c66; }
+.deal-card-front.red { color: #9a303c; }
+.deal-card-index {
+  position: absolute;
+  top: 5%;
+  left: 9%;
+  display: grid;
+  justify-items: center;
+  font: 700 .84rem/.88 var(--serif, Georgia, serif);
+}
+.deal-card-index small { font-size: .65rem; }
+.deal-card-index.bottom { inset: auto 9% 5% auto; transform: rotate(180deg); }
+.deal-card-suit { font: 700 1.6rem/1 Georgia, serif; }
+.deal-card-back {
+  transform: rotateY(180deg);
+  border: 1px solid #e8c98a;
+  background:
+    repeating-linear-gradient(45deg, #dfbd7540 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, #dfbd7540 0 1px, transparent 1px 7px),
+    radial-gradient(ellipse at 35% 20%, #39745a, #12372c 75%);
+  box-shadow: inset 0 0 0 3px #1b4638, inset 0 0 0 4px #d2a963, 0 2px 0 #091f18, 0 4px 8px #0007;
+  color: #e8c98a;
+}
+.deal-card-back > span {
+  display: grid;
+  place-items: center;
+  width: 47%;
+  aspect-ratio: 1;
+  border: 1px solid #d2a963;
+  border-radius: 50%;
+  background: #15392e;
+}
+.card-hand {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  height: calc(var(--card-width, 56px) * 1.4 + 7px);
+}
+.hand-slot {
+  --step: 24px;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  display: flex;
+  transform: translate(calc(-50% + var(--index) * var(--step)), var(--drop)) rotate(var(--angle));
+  transform-origin: 50% 90%;
+  transition: transform 240ms cubic-bezier(.2, .65, .3, 1);
+}
+@supports (width: 1cqw) {
+  .hand-slot { --step: clamp(0px, calc((100cqw - var(--card-width, 56px)) / var(--hand-gaps)), 24px); }
+}
+.deal-table {
+  --card-width: 52px;
+  background: radial-gradient(ellipse at 50% 45%, #265846, #17382e 65%, #132b21);
+  border: 1px solid #507463;
+  border-radius: 1rem;
+  box-shadow: inset 0 0 0 3px #19372c, inset 0 0 0 4px #c49d5540, inset 0 6px 18px #091a14b0;
+  padding: .75rem;
+}
+.deal-table-top { display: flex; align-items: center; justify-content: space-between; color: var(--gold); gap: .5rem; margin-bottom: .5rem; }
+.shoe { display: flex; align-items: center; gap: .5rem; font-size: .875rem; color: var(--muted); }
+.shoe-card { display: grid; --card-width: 35px; border-radius: .35rem; box-shadow: 2px 2px #29483a, 4px 4px #b99b5c, 6px 6px #1a251d; }
+.deal-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .44rem; }
+.deal-seat {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  gap: .2rem;
+  background: #0f2a22b8;
+  border: 1px solid #85a69355;
+  border-radius: .62rem;
+  padding: .4rem .25rem;
+}
+.deal-seat-landing {
+  position: absolute;
+  top: .4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--card-width);
+  aspect-ratio: 5 / 7;
+  border: 1px dashed #d5bb7770;
+  border-radius: .38rem;
+  pointer-events: none;
+}
+.deal-seat-label { color: #f4eee0; font-size: .88rem; text-align: center; overflow-wrap: anywhere; max-width: 100%; }
+.deal-flight { position: fixed; z-index: 9; display: grid; pointer-events: none; }
+.deal-flight-shadow {
+  position: absolute;
+  inset: 8% 4% 0;
+  background: #08140e;
+  filter: blur(5px);
+  transform: translate(2px, 5px);
+  border-radius: .5rem;
+}
+.deal-flight .deal-card-rotor { transition: none; }
+@media (max-width: 460px) {
+  .deal-table { --card-width: 42px; padding: .55rem; }
+  .deal-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-card-rotor, .hand-slot { transition: none; }
+}
+.room-panel > .deal-table { margin-top: 1rem; }
+.projection-side .deal-table { margin-top: .65rem; }

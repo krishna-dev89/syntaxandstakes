@@ -1,0 +1,100 @@
+.takeover-site[data-takeover="breaking"],
+.takeover-site[data-takeover="captured"],
+.takeover-site[data-takeover="restoring"] { overflow: clip; }
+
+.takeover-dialog {
+  --vault-accent: #ffbd9e;
+  --vault-pink: #f0abc5;
+  box-sizing: border-box;
+  width: min(44rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  color: #f8e7ee;
+  background: linear-gradient(140deg, #4e2d4d, #22182d 75%);
+  border: 1px solid #b177a1;
+  border-radius: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  box-shadow: 0 16px 60px #120913a0;
+  animation: vault-enter .32s ease-out both;
+}
+.takeover-dialog::backdrop { background: #160e1be8; }
+.takeover-brand {
+  display: grid;
+  grid-template-columns: minmax(3.5rem, 7rem) 1fr;
+  align-items: center;
+  gap: clamp(.65rem, 3vw, 1.5rem);
+}
+.takeover-brand > svg { width: 100%; height: auto; }
+.takeover-brand h2 { color: #ffe3df; margin-block: .3rem .45rem; line-height: 1.06; }
+.takeover-eyebrow {
+  color: var(--vault-pink);
+  font-weight: 800;
+  font-size: .74rem;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+.takeover-tagline { color: #f1c6d2; }
+.takeover-cell {
+  display: flex;
+  align-items: center;
+  gap: clamp(.7rem, 3vw, 1.3rem);
+  margin-block-start: 1.2rem;
+  padding: clamp(.65rem, 3vw, 1rem);
+  border-radius: .75rem;
+  border: 1px solid #815776;
+  background: #24192d;
+}
+.takeover-cage {
+  --feathers: #7d8cb0;
+  --feather-shadow: #333950;
+  --highlight: #b5c2df;
+  --pose: -7deg;
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(4.6rem, 16vw, 6.75rem);
+  height: clamp(6rem, 22vw, 8.75rem);
+  border-radius: 46% 46% .55rem .55rem;
+  border: .18rem solid #d695b5;
+  background: #160f20;
+  box-shadow: 0 5px #633957, inset 0 0 1rem #b37ca638;
+}
+.takeover-cage .owl-stage { transform: scale(1.04) translateY(.35rem); }
+.takeover-cage .owl-eye { scale: 1.05 1.18; }
+.takeover-cage .owl-eye i { scale: .68; }
+.takeover-cage .owl-brow { top: 16%; }
+.takeover-cage .owl-brow.left { rotate: -25deg; }
+.takeover-cage .owl-brow.right { rotate: 25deg; }
+.takeover-cage .owl-mouth { width: 18%; left: 41%; top: 66%; height: 20%; border-radius: 50%; }
+.takeover-bars {
+  position: absolute;
+  inset: .35rem 0 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: repeating-linear-gradient(90deg, transparent 0 16%, #e4a9c1 17% 19%, #79526d 19% 22%, transparent 23% 25%);
+  border-bottom: .65rem solid #b97ca0;
+}
+.takeover-plea p + p { margin-block-start: .2rem; }
+.takeover-whisper { color: #e9c4d7; font-size: .86rem; }
+.takeover-dialog .takeover-feather {
+  position: absolute;
+  inset: auto -.55rem 0 auto;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--vault-accent);
+  background: transparent;
+  font: 700 1.8rem / 1 var(--serif);
+  transform: rotate(-28deg);
+}
+.takeover-feather span { filter: drop-shadow(0 2px 2px #110917); }
+
+@keyframes vault-enter {
+  from { transform: translateY(.75rem) scale(.98); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .takeover-dialog, .takeover-cage .owl-motion { animation: none; }
+}
