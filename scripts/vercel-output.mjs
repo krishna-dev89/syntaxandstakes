@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { cp, mkdir, writeFile } from 'node:fs/promises';
 
 const output = new URL('../.vercel/output/', import.meta.url);
@@ -16,6 +17,12 @@ if (backend) {
   );
 }
 routes.push({ handle: 'filesystem' }, { src: '^/.*$', dest: '/index.html' });
+
+execFileSync('npm', ['--prefix', 'frontend', 'run', 'build'], {
+  cwd: new URL('../', import.meta.url),
+  env: { ...process.env, VITE_PRACTICE_ONLY: backend ? '0' : '1' },
+  stdio: 'inherit',
+});
 
 await mkdir(output, { recursive: true });
 await cp(new URL('../frontend/dist/', import.meta.url), new URL('static/', output), { recursive: true });

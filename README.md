@@ -12,7 +12,6 @@ Build the frontend and prepare Vercel’s prebuilt output from the repository ro
 
 ```sh
 npm ci --prefix frontend
-npm run build --prefix frontend
 node scripts/vercel-output.mjs
 ```
 

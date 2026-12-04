@@ -26,6 +26,7 @@ import '@fontsource/dm-sans/latin-700.css';
 import './styles.css';
 import './venue.css';
 
+const practiceOnly = import.meta.env.VITE_PRACTICE_ONLY === '1';
 const socket = io({ autoConnect: false });
 const events = ['connect', 'table:updated', 'wallet:updated', 'round:settled', 'leaderboard:updated'];
 const format = new Intl.NumberFormat();
@@ -120,6 +121,19 @@ function App() {
   </Routes>;
 }
 
+function PracticeSite() {
+  return <Commentator>
+    <Routes>
+      <Route path="/practice/:game?" element={<Shell><Practice /></Shell>} />
+      <Route path="/roulette" element={<Navigate to="/practice/roulette" replace />} />
+      <Route path="/interview" element={<Interview />} />
+      <Route path="/roast" element={<Shell><RoastForm /></Shell>} />
+      <Route path="/feedback" element={<Shell><Feedback /></Shell>} />
+      <Route path="*" element={<Navigate to="/practice" replace />} />
+    </Routes>
+  </Commentator>;
+}
+
 function Brand() {
   return <span className="brand"><span className="brand-mark" aria-hidden="true">♠</span>
     <span>Syntax <span className="brand-and">&amp;</span> Stakes</span></span>;
@@ -130,27 +144,28 @@ function Signal({ connected }: { connected: boolean }) {
 }
 
 function Shell({ children, wallet, connected }: { children: ReactNode; wallet?: Wallet; connected?: boolean }) {
+  const home = practiceOnly ? '/practice' : wallet ? '/lobby' : '/';
   return <>
     <header className="site-header">
       <div className="venue-banner"><span>College fest casino night</span><span>Play chips only</span></div>
       <nav className="wrap nav" aria-label="Main navigation">
-        <Link to={wallet ? '/lobby' : '/'} className="brand-link"><Brand /></Link>
+        <Link to={home} className="brand-link"><Brand /></Link>
         <div className="nav-pages">
-          <NavLink className="display-link" to={wallet ? '/lobby' : '/'} end>Lobby</NavLink>
+          {!practiceOnly && <NavLink className="display-link" to={home} end>Lobby</NavLink>}
           <NavLink className="display-link" to="/practice">Practice</NavLink>
-          <NavLink className="display-link" to="/roulette">Roulette</NavLink>
+          <NavLink className="display-link" to={practiceOnly ? "/practice/roulette" : "/roulette"}>Roulette</NavLink>
           <NavLink className="display-link" to="/interview">Interview</NavLink>
-          <NavLink className="display-link" to="/display">Projector</NavLink>
+          {!practiceOnly && <NavLink className="display-link" to="/display">Projector</NavLink>}
           <NavLink className="display-link" to="/roast">Roast My Form</NavLink>
           <NavLink className="display-link" to="/feedback">Feedback</NavLink>
         </div>
-        <div className="nav-end">
+        {!practiceOnly && <div className="nav-end">
           {connected !== undefined && <Signal connected={connected} />}
           {wallet ? <div className="wallet" aria-label={`${wallet.nickname}, ${wallet.available} available chips${wallet.held ? `, ${wallet.held} held` : ''}`}>
             <span className="chip" aria-hidden="true">◎</span><strong>{format.format(wallet.available)}</strong>
             {wallet.held > 0 ? <small>{wallet.held} held</small> : <small>chips</small>}
           </div> : <Link className="button primary nav-join" to="/#join-title">Join the night</Link>}
-        </div>
+        </div>}
       </nav>
     </header>
     <main className="wrap">{children}</main>
@@ -521,4 +536,6 @@ function Projector({ connected }: { connected: boolean }) {
   </main></div>;
 }
 
-createRoot(document.getElementById('root')!).render(<BrowserRouter><Takeover>{rescued => <Commentator rescued={rescued}><App /></Commentator>}</Takeover></BrowserRouter>);
+createRoot(document.getElementById('root')!).render(<BrowserRouter>
+  {practiceOnly ? <PracticeSite /> : <Takeover>{rescued => <Commentator rescued={rescued}><App /></Commentator>}</Takeover>}
+</BrowserRouter>);
