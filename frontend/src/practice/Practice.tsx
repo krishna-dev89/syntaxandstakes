@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { settleTableRound } from '../../../backend/src/table-round';
 import { roulettePayout } from '../../../backend/src/roulette';
 import type { RouletteBet } from '../../../backend/src/roulette';
@@ -10,6 +10,8 @@ import { pocketColor } from '../roulette/wheel';
 import { TableRound } from '../table-round/TableRound';
 import { PracticeBlackjack } from './PracticeBlackjack';
 import { draw, players, rouletteChoices, rouletteLabel } from './opponents';
+import { recordPracticeScore } from './scores';
+import { practiceTables } from './tables';
 import './practice.css';
 
 const games = {
@@ -23,6 +25,7 @@ const startingBalance = 500;
 
 export function Practice() {
   const { game } = useParams();
+  const [params] = useSearchParams();
   if (!game || !Object.hasOwn(games, game)) return <section className="practice">
     <h1>Practice <em>tables</em></h1>
     <p>Play solo against Lark and Rook. Each table starts you with 500 practice chips.</p>
@@ -32,9 +35,11 @@ export function Practice() {
     </nav>
   </section>;
   const id = game as keyof typeof games;
-  return <section className="practice" key={id}>
+  const table = practiceTables.find(table => table.id === params.get('table'));
+  const title = table?.game === id ? table.name : games[id];
+  return <section className="practice" key={`${id}:${title}`}>
     <Link className="back" to="/practice">Practice tables</Link>
-    <h1>{games[id]}</h1>
+    <h1>{title}</h1>
     {id === 'blackjack' ? <PracticeBlackjack /> : id === 'roulette' ? <PracticeRoulette /> : <PracticeDraw game={id} />}
   </section>;
 }
@@ -46,7 +51,9 @@ function PracticeDraw({ game }: { game: 'high-card' | 'dice-duel' }) {
   function play() {
     const result = settleTableRound({ id: game, name: games[game], game, capacity: 3, stake }, players,
       (min, max) => min + draw(max - min), crypto.randomUUID());
-    setBalance(balance - stake + result.entries[0].payout);
+    const nextBalance = balance - stake + result.entries[0].payout;
+    setBalance(nextBalance);
+    recordPracticeScore(game, nextBalance);
     setRound(result);
   }
 
@@ -71,7 +78,7 @@ function PracticeDraw({ game }: { game: 'high-card' | 'dice-duel' }) {
 }
 
 type Wager = { bet: RouletteBet; amount: number; payout: number };
-type Spin = { winning: number; wagers: Wager[]; animation: RouletteSpin };
+type Spin = { winning: number; wagers: Wager[]; afterBet: number[]; animation: RouletteSpin };
 const spinMs = 3300;
 
 function PracticeRoulette() {
@@ -84,7 +91,9 @@ function PracticeRoulette() {
   useEffect(() => {
     if (!spin) return;
     const timer = window.setTimeout(() => {
-      setBalances(previous => previous.map((balance, seat) => balance + spin.wagers[seat].payout));
+      const nextBalances = spin.afterBet.map((balance, seat) => balance + spin.wagers[seat].payout);
+      setBalances(nextBalances);
+      recordPracticeScore('roulette', nextBalances[0]);
       setResult(spin);
       setSpin(undefined);
     }, Math.max(0, spin.animation.starts + spin.animation.duration - performance.now()));
@@ -106,8 +115,9 @@ function PracticeRoulette() {
     });
     const animation = { round: (result?.animation.round ?? 0) + 1, winning, previous: result?.winning ?? 0,
       starts: performance.now(), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : spinMs };
-    setBalances(available.map((balance, seat) => balance - wagers[seat].amount));
-    setSpin({ winning, wagers, animation });
+    const afterBet = available.map((balance, seat) => balance - wagers[seat].amount);
+    setBalances(afterBet);
+    setSpin({ winning, wagers, afterBet, animation });
   }
 
   return <>

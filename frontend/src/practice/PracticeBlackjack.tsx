@@ -6,6 +6,7 @@ import type { Action } from '../../../backend/src/blackjack';
 import { BlackjackTable } from '../BlackjackTable';
 import type { Table } from '../api';
 import { blackjackChoice, draw, players } from './opponents';
+import { recordPracticeScore } from './scores';
 
 const stake = 50;
 const table: Table = {
@@ -56,6 +57,10 @@ export function PracticeBlackjack() {
     }, Math.max(0, until - Date.now()));
     return () => window.clearTimeout(timer);
   }, [state]);
+
+  useEffect(() => {
+    if (state.phase === 'SETTLEMENT') recordPracticeScore('blackjack', balances[0]);
+  }, [balances, state.phase]);
 
   function act(action: Action) {
     setGame(previous => {

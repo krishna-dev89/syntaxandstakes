@@ -17,6 +17,8 @@ import { Roulette } from './roulette/Roulette';
 import { Feedback } from './feedback/Feedback';
 import { RoastForm } from './roast/RoastForm';
 import { Practice } from './practice/Practice';
+import { practiceScores } from './practice/scores';
+import { practiceTables } from './practice/tables';
 import { Takeover } from './takeover/Takeover';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
@@ -124,12 +126,14 @@ function App() {
 function PracticeSite() {
   return <Commentator>
     <Routes>
+      <Route path="/lobby" element={<PracticeLobby />} />
+      <Route path="/display" element={<Shell><PracticeLeaderboard /></Shell>} />
       <Route path="/practice/:game?" element={<Shell><Practice /></Shell>} />
       <Route path="/roulette" element={<Navigate to="/practice/roulette" replace />} />
       <Route path="/interview" element={<Interview />} />
       <Route path="/roast" element={<Shell><RoastForm /></Shell>} />
       <Route path="/feedback" element={<Shell><Feedback /></Shell>} />
-      <Route path="*" element={<Navigate to="/practice" replace />} />
+      <Route path="*" element={<Navigate to="/lobby" replace />} />
     </Routes>
   </Commentator>;
 }
@@ -144,22 +148,25 @@ function Signal({ connected }: { connected: boolean }) {
 }
 
 function Shell({ children, wallet, connected }: { children: ReactNode; wallet?: Wallet; connected?: boolean }) {
-  const home = practiceOnly ? '/practice' : wallet ? '/lobby' : '/';
+  const home = practiceOnly || wallet ? '/lobby' : '/';
   return <>
     <header className="site-header">
       <div className="venue-banner"><span>College fest casino night</span><span>Play chips only</span></div>
       <nav className="wrap nav" aria-label="Main navigation">
         <Link to={home} className="brand-link"><Brand /></Link>
         <div className="nav-pages">
-          {!practiceOnly && <NavLink className="display-link" to={home} end>Lobby</NavLink>}
+          <NavLink className="display-link" to={home} end>Lobby</NavLink>
           <NavLink className="display-link" to="/practice">Practice</NavLink>
           <NavLink className="display-link" to={practiceOnly ? "/practice/roulette" : "/roulette"}>Roulette</NavLink>
           <NavLink className="display-link" to="/interview">Interview</NavLink>
-          {!practiceOnly && <NavLink className="display-link" to="/display">Projector</NavLink>}
+          <NavLink className="display-link" to="/display">{practiceOnly ? 'Leaderboard' : 'Projector'}</NavLink>
           <NavLink className="display-link" to="/roast">Roast My Form</NavLink>
           <NavLink className="display-link" to="/feedback">Feedback</NavLink>
         </div>
-        {!practiceOnly && <div className="nav-end">
+        {practiceOnly ? <div className="nav-end">
+          <span className="signal"><span />Solo</span>
+          <div className="wallet" aria-label="500 starting practice chips"><span className="chip" aria-hidden="true">◎</span><strong>500</strong><small>chips</small></div>
+        </div> : <div className="nav-end">
           {connected !== undefined && <Signal connected={connected} />}
           {wallet ? <div className="wallet" aria-label={`${wallet.nickname}, ${wallet.available} available chips${wallet.held ? `, ${wallet.held} held` : ''}`}>
             <span className="chip" aria-hidden="true">◎</span><strong>{format.format(wallet.available)}</strong>
@@ -293,12 +300,52 @@ function Lobby({ wallet, connected, onWalletChange }: PlayerPage) {
   }
 
   return <Shell wallet={wallet} connected={connected}>
+    <LobbyFloor nickname={wallet.nickname} wins={wins} tables={tables.data} tableError={tables.error}
+      retry={tables.refresh} message={action.message}
+      renderSeat={(table, full) => wallet.activeTableId === table.id
+        ? <Link className="button primary" to={'/tables/' + table.id}>Return to table</Link>
+        : <button aria-label={`Join ${table.name}`} onClick={() => void join(table.id)}
+            disabled={action.pending || full || Boolean(wallet.activeTableId)}>
+          {full ? 'Table full' : wallet.activeTableId ? 'Already seated' : action.pending ? 'Please wait…' : 'Join table'}
+        </button>} />
+  </Shell>;
+}
+
+function PracticeLobby() {
+  const { wins } = useInterviewRecord();
+  return <Shell><LobbyFloor wins={wins} tables={practiceTables}
+    renderSeat={table => <Link className="button" to={`/practice/${table.game}?table=${table.id}`}
+      aria-label={`Join ${table.name}`}>Join table</Link>} /></Shell>;
+}
+
+function PracticeLeaderboard() {
+  const scores = practiceScores();
+  const games = Object.entries({ ...gameName, roulette: 'Roulette' })
+    .filter(([game]) => scores[game] !== undefined)
+    .sort(([first], [second]) => scores[second] - scores[first]);
+  return <section className="practice">
+    <Link className="back" to="/lobby">Lobby</Link>
+    <h1>Practice <em>leaderboard</em></h1>
+    <p>Your best chip balance after a completed round in each game, saved on this device.</p>
+    {games.length ? <section className="panel standings" aria-label="Best practice balances">
+      <ol>{games.map(([game, label], index) => <li key={game}><span className="rank">{index + 1}</span>
+        <strong>{label}</strong><span className="score">{format.format(scores[game])} chips</span></li>)}</ol>
+    </section> : <p>Play a round to record your first score.</p>}
+  </section>;
+}
+
+function LobbyFloor({ nickname, wins, tables, tableError, retry, message, renderSeat }: {
+  nickname?: string; wins: number; tables?: Table[]; tableError?: unknown; retry?: () => void; message?: string;
+  renderSeat: (table: Table, full: boolean) => ReactNode;
+}) {
+  return <>
     <section className="lobby-hero venue-hero">
       <DealerPortrait />
       <div className="lobby-intro">
         <p className="eyebrow">Syntax &amp; Stakes</p>
         <h1>The house <em>is open.</em></h1>
-        <p>Welcome, {wallet.nickname}. Pick a table, play a hand, and see where you land on the leaderboard.</p>
+        <p>{nickname ? `Welcome, ${nickname}. Pick a table, play a hand, and see where you land on the leaderboard.`
+          : 'Welcome to the floor. Pick a table, play against two computer opponents, and beat your best score.'}</p>
         {wins > 0 && <span className="interview-reward"><span aria-hidden="true">★</span> Hootsworth · Employee of the Month</span>}
         <div className="lobby-hero-actions"><a className="button primary" href="#game-tables">Explore the tables</a>
           <Link className="button" to="/display">View leaderboard</Link></div>
@@ -306,26 +353,22 @@ function Lobby({ wallet, connected, onWalletChange }: PlayerPage) {
     </section>
     <div className="section-heading lobby-tables-heading" id="game-tables">
       <div><p className="eyebrow">Casino floor</p><h2>Game tables</h2></div>
-      {tables.data && <span>{tables.data.filter(table => table.seats.length < table.capacity).length} tables with seats</span>}
+      {tables && <span>{tables.filter(table => table.seats.length < table.capacity).length} tables with seats</span>}
     </div>
-    {action.message && <p className="notice" role="alert">{action.message}</p>}
-    {tables.error || !tables.data ? <Status error={tables.error} retry={tables.refresh} /> :
-      <div className="table-grid">{tables.data.map(table => {
+    {message && <p className="notice" role="alert">{message}</p>}
+    {tableError || !tables ? retry && <Status error={tableError} retry={retry} /> :
+      <div className="table-grid">{tables.map(table => {
         const full = table.seats.length >= table.capacity;
-        const seated = wallet.activeTableId === table.id;
         return <article key={table.id} className="panel table-card">
           <div className="card-top"><GameIcon game={table.game} /><span className={'pill' + (full ? ' full' : '')}>{full ? 'Full' : 'Open'}</span></div>
           <div><p className="eyebrow">{gameName[table.game]}</p><h3>{table.name}</h3></div>
           <div className="table-meta"><span>{table.seats.length}/{table.capacity} seated</span><span>{table.stake} chips / round</span></div>
-          {seated ? <Link className="button primary" to={'/tables/' + table.id}>Return to table</Link> :
-            <button aria-label={`Join ${table.name}`} onClick={() => void join(table.id)} disabled={action.pending || full || Boolean(wallet.activeTableId)}>
-              {full ? 'Table full' : wallet.activeTableId ? 'Already seated' : action.pending ? 'Please wait…' : 'Join table'}
-            </button>}
+          {renderSeat(table, full)}
         </article>;
       })}<article className="panel table-card">
         <div className="card-top"><span className="game-icon rw-lobby-icon" aria-hidden="true">◎</span><span className="pill">Open table</span></div>
         <div><p className="eyebrow">European roulette</p><h3>The Gold Wheel</h3></div>
-        <div className="table-meta"><span>Single zero</span><span>From 1 chip</span></div>
+        <div className="table-meta"><span>Single zero</span><span>{practiceOnly ? '25 chips / spin' : 'From 1 chip'}</span></div>
         <Link className="button primary" to="/roulette">Play Roulette</Link>
       </article></div>}
     <aside className="venue-interview panel">
@@ -333,7 +376,7 @@ function Lobby({ wallet, connected, onWalletChange }: PlayerPage) {
         <p>Help him talk his way past Clackwell.</p></div>
       <Link className="button" to="/interview">Enter the interview</Link>
     </aside>
-  </Shell>;
+  </>;
 }
 
 function RoomRoute(props: PlayerPage) {

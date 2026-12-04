@@ -12,7 +12,7 @@ if (backend) {
   routes.push({ src: '^/(api(?:/.*)?|socket\\.io(?:/.*)?)$', dest: origin.origin + '/$1' });
 } else {
   routes.push(
-    { src: '^/$', status: 307, headers: { Location: '/practice' } },
+    { src: '^/$', status: 307, headers: { Location: '/lobby' } },
     { src: '^/(api|socket\\.io)(?:/.*)?$', status: 503 },
   );
 }
